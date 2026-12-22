@@ -50,36 +50,41 @@ sudo apt install -y build-essential \
 	gcc-$ARCH-linux-gnu \
 	g++-$ARCH-linux-gnu || exit 1
 
+# newer apple llvm builds also appear to require
+# clang for various compilation flags
 sudo update-alternatives --install /usr/bin/cc cc /usr/bin/clang 100
 sudo update-alternatives --install /usr/bin/c++ c++ /usr/bin/clang++ 100
 
 # NOTE: change arch listed in section below depending on your target
 # Unfortunately, dpkg arch is not always 1:1 with the standard name (e.g., aarch64 -> arm64)
-sudo dpkg --add-architecture arm64
+DPKG_ARCH="arm64"
+sudo dpkg --add-architecture $DPKG_ARCH
 
-CODENAME="$(. /etc/os-release; echo ${VERSION_CODENAME/*, /})"
+# CODENAME="$(. /etc/os-release; echo ${VERSION_CODENAME/*, /})"
 
 # need these as default --add-architecture links 404 :/
-if [[ -z "$(cat /etc/apt/sources.list | grep arm64)" ]]; then
+if [[ -z "$(cat /etc/apt/sources.list | grep $DPKG_ARCH)" ]]; then
 sudo tee -a /etc/apt/sources.list << EOF
-deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $CODENAME main restricted
-deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $CODENAME-updates main restricted
-deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $CODENAME universe
-deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $CODENAME-updates universe
-deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $CODENAME multiverse
-deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $CODENAME-updates multiverse
-deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $CODENAME-backports main restricted universe multiverse
+deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME main restricted
+deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME-updates main restricted
+deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME universe
+deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME-updates universe
+deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME multiverse
+deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME-updates multiverse
+deb [arch=$DPKG_ARCH] http://ports.ubuntu.com/ubuntu-ports $CODENAME-backports main restricted universe multiverse
 EOF
 
 sudo apt update || true
-sudo apt install -y libssl-dev:arm64 #libstdc++6:arm64
+sudo apt install -y libssl-dev:$DPKG_ARCH #libstdc++6:$DPKG_ARCH
 fi
+
 
 PROC=$(nproc --all)
 WDIR="$HOME/work"
 LLVM="$PWD"
 
 mkdir -pv $WDIR/{linux/iphone/,libplist/}
+
 
 echo "[!] Prep build for release"
 # build support tooling for host with support for targets
@@ -91,7 +96,7 @@ cmake -Wno-dev -B build-host -G "Ninja" \
 	-DCLANG_INCLUDE_TESTS=OFF \
 	-DCMAKE_BUILD_TYPE=Release \
 	-S llvm
-cmake --build build-host --target llvm-config llvm-tblgen clang-ast-dump clang-tblgen -- -j$PROC \
+cmake --build build-host --target llvm-config llvm-tblgen clang-tblgen -- -j$PROC \
 	|| { echo "[!] host LLVM build failure"; exit 1; }
 
 # cross-compile llvm/clang for target plat with support for useful targets
@@ -119,36 +124,6 @@ cmake -Wno-dev -B build -G "Ninja" \
 	-S llvm
 cmake --build build --target install -- -j$PROC \
 	|| { echo "[!] LLVM build failure"; exit 1; }
-
-# TODO
-# echo "[!] Build compiler-rt"
-# cross-compile compiler-rt for target plat with support for useful targets
-# cmake -Wno-dev -B build-compiler-rt -G "Ninja" \
-# 	-DCMAKE_SYSTEM_NAME="Linux" \
-# 	-DCMAKE_SYSTEM_VERSION="12" \
-# 	-DLLVM_TARGET_ARCH=$ARCH \
-# 	-DLLVM_DEFAULT_TARGET_TRIPLE=$ARCH-linux-gnu \
-# 	-DLLVM_ENABLE_PROJECTS="clang" \
-# 	-DLLVM_ENABLE_RUNTIMES="compiler-rt" \
-# 	-DLLVM_TARGETS_TO_BUILD="X86;ARM;AArch64" \
-#	-DLLVM_NATIVE_TOOL_DIR="$PWD/build-host/bin" \
-# 	-DLLVM_INCLUDE_TESTS=OFF \
-# 	-DCLANG_INCLUDE_TESTS=OFF \
-# 	-DCOMPILER_RT_INCLUDE_TESTS=OFF \
-# 	-DCOMPILER_RT_BUILD_CRT=OFF \
-# 	-DCOMPILER_RT_BUILD_LIBFUZZER=OFF \
-# 	-DCOMPILER_RT_BUILD_PROFILE=OFF \
-# 	-DCOMPILER_RT_BUILD_SANITIZERS=OFF \
-# 	-DCOMPILER_RT_BUILD_XRAY=OFF \
-# 	-DCOMPILER_RT_BUILD_BUILTINS=ON \
-# 	-DBUILTINS_CMAKE_ARGS="-DCOMPILER_RT_ENABLE_IOS=ON -DCOMPILER_RT_ENABLE_WATCHOS=ON -DCOMPILER_RT_ENABLE_TVOS=ON" \
-# 	-DCMAKE_BUILD_TYPE=MinSizeRel \
-#	-DCMAKE_C_COMPILER="/usr/bin/$ARCH-linux-gnu-gcc" \
-#	-DCMAKE_CXX_COMPILER="/usr/bin/$ARCH-linux-gnu-g++" \
-# 	-DCMAKE_INSTALL_PREFIX="$WDIR/linux/iphone/" \
-# 	-S llvm
-# cmake --build build-compiler-rt --target install-compiler-rt -- -j$PROC \
-#    || { echo "[!] compiler-rt build failure"; exit 1; }
 
 cd $WDIR
 echo "[!] Build libplist"
@@ -180,6 +155,7 @@ make -j$PROC DESTDIR="$WDIR/linux/iphone/" \
 				&& cd ../ \
 				|| { echo "[!] ldid build failure"; exit 1; }
 
+
 # clang cc config
 TARGET_ARCH="$ARCH-linux-gnu"
 GCC_VERSION=$(gcc -dumpversion)
@@ -192,6 +168,7 @@ FLAGS+=" -L$SYSROOT_PATH/lib -L/usr/lib/$TARGET_ARCH"
 FLAGS+=" -L$SYSROOT_PATH/../lib/gcc-cross/$TARGET_ARCH/$GCC_VERSION"
 
 TAPI_VER="1600.0.11.8"
+
 
 echo "[!] Build tapi"
 git clone --depth=1 https://github.com/tpoechtrager/apple-libtapi -b $TAPI_VER
@@ -268,6 +245,7 @@ git clone --depth=1 https://github.com/tpoechtrager/cctools-port/ -b 1030.6.3-ld
 make -j$PROC install \
 	&& cd $LLVM \
 	|| { echo "[!] cctools-port build failure"; exit 1; }
+
 
 echo "[!] Sanity check"
 find $WDIR/linux/iphone/bin -type f -exec file {} \; > result

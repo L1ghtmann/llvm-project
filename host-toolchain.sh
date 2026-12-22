@@ -44,13 +44,17 @@ sudo apt install -y build-essential \
 	pkg-config \
 	python3 || exit 1
 
+# newer apple llvm builds also appear to require
+# clang for various compilation flags
 sudo update-alternatives --install /usr/bin/cc cc /usr/bin/clang 100
 sudo update-alternatives --install /usr/bin/c++ c++ /usr/bin/clang++ 100
+
 
 PROC=$(nproc --all)
 WDIR="$HOME/work"
 
 mkdir -pv $WDIR/{linux/iphone/,libplist/}
+
 
 echo "[!] Build LLVM/Clang"
 cmake -Wno-dev -B build -G "Ninja" \
@@ -70,28 +74,6 @@ cmake -Wno-dev -B build -G "Ninja" \
    -S llvm
 cmake --build build --target install -- -j$PROC \
    || { echo "[!] LLVM build failure"; exit 1; }
-
-# TODO
-# echo "[!] Build compiler-rt"
-# cmake -Wno-dev -B build-compiler-rt -G "Ninja" \
-#     -DLLVM_ENABLE_PROJECTS="clang" \
-#     -DLLVM_ENABLE_RUNTIMES="compiler-rt" \
-#     -DLLVM_TARGETS_TO_BUILD="X86;ARM;AArch64" \
-#     -DLLVM_INCLUDE_TESTS=OFF \
-#     -DCLANG_INCLUDE_TESTS=OFF \
-#     -DCOMPILER_RT_INCLUDE_TESTS=OFF \
-#     -DCOMPILER_RT_BUILD_CRT=OFF \
-#     -DCOMPILER_RT_BUILD_LIBFUZZER=OFF \
-#     -DCOMPILER_RT_BUILD_PROFILE=OFF \
-#     -DCOMPILER_RT_BUILD_SANITIZERS=OFF \
-#     -DCOMPILER_RT_BUILD_XRAY=OFF \
-#     -DCOMPILER_RT_BUILD_BUILTINS=ON \
-#     -DBUILTINS_CMAKE_ARGS="-DCOMPILER_RT_ENABLE_IOS=ON -DCOMPILER_RT_ENABLE_WATCHOS=ON -DCOMPILER_RT_ENABLE_TVOS=ON" \
-#     -DCMAKE_BUILD_TYPE=MinSizeRel \
-#     -DCMAKE_INSTALL_PREFIX="$WDIR/linux/iphone/" \
-#     -S llvm
-# cmake --build build-compiler-rt --target install-compiler-rt -- -j$PROC \
-#    || { echo "[!] compiler-rt build failure"; exit 1; }
 
 cd $WDIR/
 echo "[!] Build libplist" # doing this to get the static archive
@@ -175,6 +157,7 @@ cd cctools-port/cctools/
 		|| { echo "[!] cctools-port configure failure"; cat config.log; exit 1; }
 make -j$PROC install \
 	|| { echo "[!] cctools-port build failure"; exit 1; }
+
 
 echo "[!] Prep build for release"
 tar -cJvf $HOME/iOSToolchain.tar.xz -C $WDIR/ linux/iphone/ \
