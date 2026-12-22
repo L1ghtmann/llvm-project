@@ -60,7 +60,7 @@ sudo update-alternatives --install /usr/bin/c++ c++ /usr/bin/clang++ 100
 DPKG_ARCH="arm64"
 sudo dpkg --add-architecture $DPKG_ARCH
 
-# CODENAME="$(. /etc/os-release; echo ${VERSION_CODENAME/*, /})"
+CODENAME="$(. /etc/os-release; echo ${VERSION_CODENAME/*, /})"
 
 # need these as default --add-architecture links 404 :/
 if [[ -z "$(cat /etc/apt/sources.list | grep $DPKG_ARCH)" ]]; then
