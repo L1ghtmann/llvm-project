@@ -44,6 +44,9 @@ sudo apt install -y build-essential \
 	pkg-config \
 	python3 || exit 1
 
+sudo update-alternatives --install /usr/bin/cc cc /usr/bin/clang 100
+sudo update-alternatives --install /usr/bin/c++ c++ /usr/bin/clang++ 100
+
 PROC=$(nproc --all)
 WDIR="$HOME/work"
 

@@ -50,6 +50,9 @@ sudo apt install -y build-essential \
 	gcc-$ARCH-linux-gnu \
 	g++-$ARCH-linux-gnu || exit 1
 
+sudo update-alternatives --install /usr/bin/cc cc /usr/bin/clang 100
+sudo update-alternatives --install /usr/bin/c++ c++ /usr/bin/clang++ 100
+
 # NOTE: change arch listed in section below depending on your target
 # Unfortunately, dpkg arch is not always 1:1 with the standard name (e.g., aarch64 -> arm64)
 sudo dpkg --add-architecture arm64
