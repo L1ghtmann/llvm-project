@@ -32,11 +32,12 @@ jobs:
       - uses: actions/checkout@main
       - name: Build toolchain
         run: |
+          ./deps ${{ matrix.arch }}
           if [[ ${{ matrix.arch }} == host ]]; then
-            ./host-toolchain.sh
+            ./build-host-toolchain.sh
             mv -v $HOME/iOSToolchain.tar.xz $HOME/iOSToolchain-$(uname -m).tar.xz
           else
-            ./cc-toolchain.sh ${{ matrix.arch }}
+            ./build-cc-toolchain.sh ${{ matrix.arch }}
             mv -v $HOME/iOSToolchain.tar.xz $HOME/iOSToolchain-${{ matrix.arch }}.tar.xz
           fi
 
