@@ -15,6 +15,7 @@
 #define LLVM_ADT_DENSEMAPINFO_H
 
 #include <cassert>
+#include <cstdlib>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
