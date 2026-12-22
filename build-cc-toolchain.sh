@@ -24,6 +24,16 @@ LLVM="$PWD"
 
 mkdir -pv $WDIR/{linux/iphone/,libplist/}
 
+# clang cc config
+TARGET_ARCH="$ARCH-linux-gnu"
+GCC_VERSION=$(gcc -dumpversion)
+SYSROOT_PATH="/usr/$TARGET_ARCH"
+
+FLAGS="-Qunused-arguments"
+FLAGS+=" --target=$TARGET_ARCH"
+FLAGS+=" -I$SYSROOT_PATH/include/c++/$GCC_VERSION/$TARGET_ARCH"
+FLAGS+=" -L$SYSROOT_PATH/lib -L/usr/lib/$TARGET_ARCH"
+FLAGS+=" -L$SYSROOT_PATH/../lib/gcc-cross/$TARGET_ARCH/$GCC_VERSION"
 
 echo "[!] Prep build for release"
 # build support tooling for host with support for targets
@@ -57,8 +67,9 @@ cmake -Wno-dev -B build -G "Ninja" \
 	-DLLVM_INCLUDE_TESTS=OFF \
 	-DCLANG_INCLUDE_TESTS=OFF \
 	-DCMAKE_BUILD_TYPE=MinSizeRel \
-	-DCMAKE_C_COMPILER="/usr/bin/$ARCH-linux-gnu-gcc" \
-	-DCMAKE_CXX_COMPILER="/usr/bin/$ARCH-linux-gnu-g++" \
+	-DCMAKE_C_COMPILER="/usr/bin/clang" \
+	-DCMAKE_CXX_COMPILER="/usr/bin/clang++" \
+	-DCMAKE_C_FLAGS="$FLAGS" \
 	-DCMAKE_INSTALL_PREFIX="$WDIR/linux/iphone/" \
 	-S llvm
 cmake --build build --target install -- -j$PROC \
@@ -94,17 +105,6 @@ make -j$PROC DESTDIR="$WDIR/linux/iphone/" \
 				&& cd ../ \
 				|| { echo "[!] ldid build failure"; exit 1; }
 
-
-# clang cc config
-TARGET_ARCH="$ARCH-linux-gnu"
-GCC_VERSION=$(gcc -dumpversion)
-SYSROOT_PATH="/usr/$TARGET_ARCH"
-
-FLAGS="-Qunused-arguments"
-FLAGS+=" --target=$TARGET_ARCH"
-FLAGS+=" -I$SYSROOT_PATH/include/c++/$GCC_VERSION/$TARGET_ARCH"
-FLAGS+=" -L$SYSROOT_PATH/lib -L/usr/lib/$TARGET_ARCH"
-FLAGS+=" -L$SYSROOT_PATH/../lib/gcc-cross/$TARGET_ARCH/$GCC_VERSION"
 
 TAPI_VER="1600.0.11.8"
 
